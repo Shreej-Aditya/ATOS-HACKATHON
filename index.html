@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛡️ Campus Fortress v2.0 - Security Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@0.27.2/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(0, 230, 255, 0.1);
+            border-radius: 15px;
+            border: 2px solid #00e6ff;
+            box-shadow: 0 0 20px rgba(0, 230, 255, 0.3);
+        }
+
+        h1 {
+            font-size: 2.5em;
+            font-weight: bold;
+            background: linear-gradient(90deg, #00e6ff, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .status-badge {
+            padding: 10px 20px;
+            background: rgba(0, 255, 136, 0.2);
+            border: 2px solid #00ff88;
+            border-radius: 50px;
+            font-weight: bold;
+            color: #00ff88;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge.offline {
+            border-color: #ff4444;
+            color: #ff4444;
+            background: rgba(255, 68, 68, 0.2);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid rgba(0, 230, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: #00e6ff;
+            box-shadow: 0 8px 32px rgba(0, 230, 255, 0.2);
+        }
+
+        .card-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #00e6ff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 12px 0;
+            padding: 10px;
+            background: rgba(0, 230, 255, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid #00e6ff;
+        }
+
+        .metric-label {
+            color: #a0a0a0;
+            font-size: 0.95em;
+        }
+
+        .metric-value {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .risk-score {
+            font-size: 3em;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+            background: linear-gradient(90deg, #ff4444, #ffaa44, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .risk-bar {
+            width: 100%;
+            height: 20px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+            border: 1px solid rgba(0, 230, 255, 0.3);
+        }
+
+        .risk-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00ff88 0%, #ffaa44 50%, #ff4444 100%);
+            transition: width 0.5s ease;
+            box-shadow: 0 0 10px rgba(255, 68, 68, 0.5);
+        }
+
+        .risk-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            color: #a0a0a0;
+            margin-top: 8px;
+        }
+
+        .action-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-top: 10px;
+            text-transform: uppercase;
+            font-size: 0.9em;
+        }
+
+        .action-allow {
+            background: rgba(0, 255, 136, 0.3);
+            color: #00ff88;
+            border: 1px solid #00ff88;
+        }
+
+        .action-face {
+            background: rgba(0, 200, 255, 0.3);
+            color: #00c8ff;
+            border: 1px solid #00c8ff;
+        }
+
+        .action-totp {
+            background: rgba(255, 170, 0, 0.3);
+            color: #ffaa00;
+            border: 1px solid #ffaa00;
+        }
+
+        .action-challenge {
+            background: rgba(255, 100, 0, 0.3);
+            color: #ff6400;
+            border: 1px solid #ff6400;
+        }
+
+        .action-deny {
+            background: rgba(255, 68, 68, 0.3);
+            color: #ff4444;
+            border: 1px solid #ff4444;
+        }
+
+        .button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.9em;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #00e6ff, #00d4ff);
+            color: #0f2027;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 20px rgba(0, 230, 255, 0.5);
+            transform: scale(1.05);
+        }
+
+        .camera-section {
+            position: relative;
+            margin-top: 15px;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 10px;
+            border: 2px solid #00e6ff;
+            margin-bottom: 15px;
+            background: #000;
+        }
+
+        .video-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            background: rgba(0, 230, 255, 0.1);
+            border: 2px solid #00e6ff;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 1em;
+        }
+
+        input[type="text"]::placeholder {
+            color: #808080;
+        }
+
+        .qr-image {
+            max-width: 200px;
+            margin: 15px auto;
+            padding: 10px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+
+        .factor-list {
+            margin-top: 15px;
+        }
+
+        .factor-item {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(0, 230, 255, 0.05);
+            border-left: 3px solid #00c8ff;
+            border-radius: 5px;
+            font-size: 0.95em;
+        }
+
+        .factor-value {
+            float: right;
+            font-weight: bold;
+            color: #ffaa00;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-box {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #00ff88;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #a0a0a0;
+            margin-top: 5px;
+        }
+
+        .lockdown-message {
+            font-size: 1.2em;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 15px;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+        }
+
+        .lockdown-danger {
+            background: rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+            border: 2px solid #ff4444;
+        }
+
+        .lockdown-success {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            border: 2px solid #00ff88;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(0, 230, 255, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(0, 230, 255, 0.8); }
+        }
+
+        .connecting {
+            animation: glow 1.5s infinite;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(0, 230, 255, 0.3);
+        }
+
+        .tab {
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: #a0a0a0;
+            cursor: pointer;
+            font-weight: bold;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            color: #00e6ff;
+            border-bottom-color: #00e6ff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 1.8em; }
+            .grid { grid-template-columns: 1fr; }
+            header { flex-direction: column; gap: 15px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    
+    <header>
+        <h1>🛡️ Campus Fortress v2.0</h1>
+        <div class="status-badge" id="statusBadge">
+            <span id="statusDot">🟢</span>
+            <span id="statusText">Connected</span>
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+        <button class="tab" onclick="switchTab('verification')">✅ Verification</button>
+        <button class="tab" onclick="switchTab('analytics')">📈 Analytics</button>
+    </div>
+
+    <!-- DASHBOARD TAB -->
+    <div id="dashboard" class="tab-content active">
+        <div class="grid">
+            
+            <!-- RISK SCORE CARD -->
+            <div class="card">
+                <div class="card-title">🎯 Risk Score</div>
+                <div class="risk-score" id="riskScore">0</div>
+                <div class="risk-bar">
+                    <div class="risk-fill" id="riskFill"></div>
+                </div>
+                <div class="risk-label">
+                    <span>Low</span>
+                    <span id="riskLevelText">INITIALIZING</span>
+                    <span>Critical</span>
+                </div>
+                <div id="actionBadge" class="action-badge action-allow">INIT</div>
+            </div>
+
+            <!-- STATUS CARD -->
+            <div class="card">
+                <div class="card-title">📡 Device Status</div>
+                <div class="metric">
+                    <span class="metric-label">Device ID</span>
+                    <span class="metric-value" id="deviceId">-</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Status</span>
+                    <span class="metric-value" id="deviceStatus">Initializing</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Last Seen</span>
+                    <span class="metric-value" id="lastSeen">-</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Attempts</span>
+                    <span class="metric-value" id="attemptCount">0</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Verified</span>
+                    <span class="metric-value" id="verifiedCount">0</span>
+                </div>
+            </div>
+
+            <!-- RISK FACTORS CARD -->
+            <div class="card">
+                <div class="card-title">⚠️ Risk Factors</div>
+                <div class="factor-list" id="factorsList">
+                    <div class="factor-item">Awaiting data...</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CHART CARD -->
+        <div class="card">
+            <div class="card-title">📊 Risk Score Timeline</div>
+            <div class="chart-container">
+                <canvas id="scoreChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- VERIFICATION TAB -->
+    <div id="verification" class="tab-content">
+        <div class="grid">
+
+            <!-- FACE VERIFICATION -->
+            <div class="card">
+                <div class="card-title">👤 Face Verification</div>
+                <div class="camera-section">
+                    <video id="camera" autoplay playsinline></video>
+                    <div class="video-controls">
+                        <button class="button btn-primary" onclick="startFaceVerification()">🔍 Verify Face</button>
+                        <button class="button btn-primary" onclick="toggleCamera()">📷 Toggle Camera</button>
+                    </div>
+                </div>
+                <div id="faceStatus"></div>
+            </div>
+
+            <!-- TOTP VERIFICATION -->
+            <div class="card" id="totpCard" style="display:none;">
+                <div class="card-title">🔐 Multi-Factor Authentication</div>
+                <p style="margin-bottom: 15px; color: #a0a0a0;">Scan QR code with authenticator app</p>
+                <div style="text-align: center;">
+                    <img id="qrImage" class="qr-image"/>
+                </div>
+                <input type="text" id="otp" placeholder="Enter 6-digit OTP" maxlength="6">
+                <button class="button btn-primary" style="width: 100%; margin-top: 10px;" onclick="verifyOTP()">✅ Verify OTP</button>
+                <div id="otpStatus"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ANALYTICS TAB -->
+    <div id="analytics" class="tab-content">
+        <div class="grid" id="analyticsGrid">
+            <div class="stat-box">
+                <div class="stat-number" id="totalEvents">0</div>
+                <div class="stat-label">Total Events</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="blockedCount">0</div>
+                <div class="stat-label">Blocked Attempts</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="verifiedAttempts">0</div>
+                <div class="stat-label">Verified</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-number" id="blockRate">0%</div>
+                <div class="stat-label">Block Rate</div>
+            </div>
+        </div>
+        <div class="card" style="margin-top: 20px;">
+            <div class="card-title">📊 Events History</div>
+            <div id="eventsLog" style="max-height: 500px; overflow-y: auto;">
+                <div style="color: #a0a0a0; text-align: center; padding: 20px;">Loading events...</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const DEVICE = "device-1";
+    const API_URL = "http://127.0.0.1:8000";
+
+    let scoreHistory = [];
+    let timeHistory = [];
+    let chart = null;
+    let cameraStream = null;
+    let faceVerificationActive = false;
+
+    // Initialize chart
+    function initChart() {
+        const ctx = document.getElementById("scoreChart");
+        if (chart) chart.destroy();
+        
+        chart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: timeHistory,
+                datasets: [{
+                    label: "Risk Score",
+                    data: scoreHistory,
+                    borderColor: "#00e6ff",
+                    backgroundColor: "rgba(0, 230, 255, 0.1)",
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointBackgroundColor: "#00e6ff",
+                    pointBorderColor: "#fff",
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: "#e0e0e0" } }
+                },
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100,
+                        ticks: { color: "#a0a0a0" },
+                        grid: { color: "rgba(0, 230, 255, 0.1)" }
+                    },
+                    x: {
+                        ticks: { color: "#a0a0a0" },
+                        grid: { color: "rgba(0, 230, 255, 0.1)" }
+                    }
+                }
+            }
+        });
+    }
+
+    // Get camera access
+    async function initCamera() {
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById("camera").srcObject = cameraStream;
+        } catch (e) {
+            console.error("Camera access denied:", e);
+            alert("Please allow camera access for face verification");
+        }
+    }
+
+    function toggleCamera() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(t => t.stop());
+            document.getElementById("camera").srcObject = null;
+            cameraStream = null;
+        } else {
+            initCamera();
+        }
+    }
+
+    // Face verification
+    function captureFrame() {
+        const video = document.getElementById("camera");
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+
+    function calculateDiff(f1, f2) {
+        let diff = 0;
+        for (let i = 0; i < f1.data.length; i += 4) {
+            diff += Math.abs(f1.data[i] - f2.data[i]);
+        }
+        return diff / f1.data.length;
+    }
+
+    function startFaceVerification() {
+        if (!cameraStream) {
+            alert("Please enable camera first");
+            return;
+        }
+
+        faceVerificationActive = true;
+        let prev = null;
+        let movement = 0;
+        let frames = 0;
+
+        document.getElementById("faceStatus").innerHTML = '<div style="color: #ffaa00; text-align: center;">🔄 Analyzing face...</div>';
+
+        const interval = setInterval(async () => {
+            const frame = captureFrame();
+            if (prev) {
+                const diff = calculateDiff(frame, prev);
+                if (diff > 2) movement++;
+                frames++;
+            }
+            prev = frame;
+
+            if (frames >= 15) {
+                clearInterval(interval);
+                faceVerificationActive = false;
+
+                const isHuman = movement >= 5;
+                const confidence = Math.min(1, movement / 10);
+
+                try {
+                    const res = await axios.post(`${API_URL}/face`, {
+                        device_id: DEVICE,
+                        is_human: isHuman,
+                        confidence: confidence
+                    });
+
+                    if (res.data.status === "VERIFIED") {
+                        document.getElementById("faceStatus").innerHTML = 
+                            '<div class="lockdown-message lockdown-success">✅ Face verified!</div>';
+                    } else {
+                        document.getElementById("faceStatus").innerHTML = 
+                            '<div class="lockdown-message lockdown-danger">❌ Face verification failed</div>';
+                    }
+                } catch (e) {
+                    console.error("Face verification error:", e);
+                }
+            }
+        }, 400);
+    }
+
+    // OTP verification
+    async function verifyOTP() {
+        const otp = document.getElementById("otp").value;
+        if (!otp || otp.length !== 6) {
+            alert("Please enter 6-digit OTP");
+            return;
+        }
+
+        try {
+            const res = await axios.post(`${API_URL}/otp`, {
+                device_id: DEVICE,
+                otp: otp
+            });
+
+            if (res.data.status === "VERIFIED") {
+                document.getElementById("otpStatus").innerHTML = 
+                    '<div class="lockdown-message lockdown-success">✅ OTP verified!</div>';
+            } else {
+                document.getElementById("otpStatus").innerHTML = 
+                    '<div class="lockdown-message lockdown-danger">❌ Invalid OTP</div>';
+            }
+        } catch (e) {
+            console.error("OTP verification error:", e);
+        }
+    }
+
+    // Update UI
+    async function updateDashboard() {
+        try {
+            const res = await axios.get(`${API_URL}/status/${DEVICE}`);
+            const data = res.data;
+
+            document.getElementById("riskScore").textContent = data.score;
+            document.getElementById("riskFill").style.width = data.score + "%";
+            document.getElementById("deviceStatus").textContent = data.action;
+            document.getElementById("attemptCount").textContent = data.attempts || 0;
+            document.getElementById("verifiedCount").textContent = data.verified_count || 0;
+            document.getElementById("lastSeen").textContent = 
+                new Date(data.last_seen).toLocaleTimeString() || "-";
+
+            // Update risk level
+            let riskClass = "action-allow";
+            let riskText = "LOW";
+            if (data.risk_level === "MEDIUM") {
+                riskClass = "action-face";
+                riskText = "MEDIUM";
+            } else if (data.risk_level === "HIGH") {
+                riskClass = "action-deny";
+                riskText = "HIGH";
+            }
+            
+            document.getElementById("actionBadge").className = "action-badge " + riskClass;
+            document.getElementById("actionBadge").textContent = data.action;
+            document.getElementById("riskLevelText").textContent = riskText;
+
+            // Update risk factors
+            if (data.risk_factors) {
+                let factorsHTML = '';
+                for (const [key, value] of Object.entries(data.risk_factors)) {
+                    factorsHTML += `<div class="factor-item">${key.replace(/_/g, ' ')} <span class="factor-value">${value.toFixed(1)}</span></div>`;
+                }
+                document.getElementById("factorsList").innerHTML = factorsHTML;
+            }
+
+            // Update chart
+            scoreHistory.push(data.score);
+            timeHistory.push(new Date().toLocaleTimeString());
+            if (scoreHistory.length > 20) {
+                scoreHistory.shift();
+                timeHistory.shift();
+            }
+            if (chart) chart.update();
+
+            document.getElementById("statusBadge").classList.remove("offline");
+            document.getElementById("statusText").textContent = "Connected";
+
+        } catch (e) {
+            console.error("Dashboard update error:", e);
+            document.getElementById("statusBadge").classList.add("offline");
+            document.getElementById("statusText").textContent = "Offline";
+        }
+    }
+
+    // Update analytics
+    async function updateAnalytics() {
+        try {
+            const res = await axios.get(`${API_URL}/analytics`);
+            const data = res.data;
+
+            document.getElementById("totalEvents").textContent = data.total_events;
+            document.getElementById("blockedCount").textContent = data.blocked_attempts;
+            document.getElementById("verifiedAttempts").textContent = data.verified_count;
+            document.getElementById("blockRate").textContent = data.block_rate_percent.toFixed(1) + "%";
+
+            // Events log
+            let eventsHTML = '';
+            for (const event of (data.recent_events || []).reverse()) {
+                const timestamp = new Date(event.timestamp).toLocaleTimeString();
+                eventsHTML += `<div class="factor-item">${timestamp} - ${event.action} (Score: ${event.score})</div>`;
+            }
+            document.getElementById("eventsLog").innerHTML = eventsHTML || '<div style="color: #a0a0a0;">No events</div>';
+
+        } catch (e) {
+            console.error("Analytics update error:", e);
+        }
+    }
+
+    // Load QR code
+    async function loadQRCode() {
+        try {
+            const res = await axios.get(`${API_URL}/qr/${DEVICE}`);
+            if (res.data.qr) {
+                document.getElementById("qrImage").src = "data:image/png;base64," + res.data.qr;
+                document.getElementById("totpCard").style.display = "block";
+            }
+        } catch (e) {
+            console.error("QR load error:", e);
+        }
+    }
+
+    // Tab switching
+    function switchTab(tab) {
+        document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+        document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+        document.getElementById(tab).classList.add("active");
+        event.target.classList.add("active");
+
+        if (tab === "analytics") updateAnalytics();
+    }
+
+    // Initialize
+    window.addEventListener("load", () => {
+        document.getElementById("deviceId").textContent = DEVICE;
+        initChart();
+        initCamera();
+        loadQRCode();
+        
+        updateDashboard();
+        updateAnalytics();
+        
+        setInterval(updateDashboard, 3000);
+        setInterval(updateAnalytics, 5000);
+    });
+</script>
+
+</body>
+</html>
